@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ChatType {
+  DIRECT
+  GROUP
+}
+
+enum ChatMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique @db.VarChar(255)
+  displayName  String       @map("display_name") @db.VarChar(120)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships  ChatMember[]
+  createdChats Chat[]       @relation("ChatCreator")
+
+  @@map("users")
+}
+
+model Chat {
+  id          String       @id @default(uuid()) @db.Uuid
+  type        ChatType
+  name        String?      @db.VarChar(120)
+  directKey   String?      @unique @map("direct_key") @db.VarChar(80)
+  createdById String       @map("created_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   User         @relation("ChatCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  members     ChatMember[]
+
+  @@index([updatedAt(sort: Desc)])
+  @@map("chats")
+}
+
+model ChatMember {
+  id       String         @id @default(uuid()) @db.Uuid
+  chatId   String         @map("chat_id") @db.Uuid
+  userId   String         @map("user_id") @db.Uuid
+  role     ChatMemberRole @default(MEMBER)
+  joinedAt DateTime       @default(now()) @map("joined_at") @db.Timestamptz(6)
+  chat     Chat           @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, userId])
+  @@index([userId])
+  @@index([chatId])
+  @@map("chat_members")
+}
